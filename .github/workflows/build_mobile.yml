@@ -1,0 +1,41 @@
+name: Build Capacitor App (Android APK & Unsigned iOS IPA)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: npm install && npx cap add android && npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pct-owner-capacitor-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: |
+          npm install && npx cap add ios && npx cap sync ios
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+          mkdir -p Payload
+          APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -name "App.app" -type d | head -n 1)
+          cp -R "$APP_PATH" Payload/
+          zip -r pct-owner-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pct-owner-ios-unsigned-ipa
+          path: ios/App/pct-owner-ios-unsigned.ipa
